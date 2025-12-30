@@ -1,73 +1,71 @@
-# React + TypeScript + Vite
+# Map Draw
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A modern, high-performance React application for drawing shapes on a map with advanced editing capabilities.
 
-Currently, two official plugins are available:
+![Demo](https://via.placeholder.com/800x450?text=Map+Draw+Demo)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Features
 
-## React Compiler
+*   **Advanced Drawing Tools**:
+    *   **Draw**: Create freehand lines and shapes with customizable stroke width, color, and smoothness.
+    *   **Straight/Curved**: Switch between straight polygon lines or smooth Bezier curves.
+    *   **Erase**: Precision eraser tool with visual feedback.
+    *   **Pan**: Navigate the map without editing using the Pan tool.
+*   **Editable Shapes**:
+    *   **Draggable Points**: Fine-tune your shapes by dragging individual points.
+    *   **Right-Click Edit**: Right-click any finished shape to "pick it up" and continue editing or reshaping it.
+*   **Customization**:
+    *   **Styles**: Adjustable stroke colors (black, white, blue, red, green, orange) and widths.
+    *   **Smoothness**: Configurable filtering for curved lines.
+*   **Save & Load**:
+    *   **Save as JSON**: Export your project state to a JSON file to save your work.
+    *   **Load Project**: Restore your workspace instantly by loading a `.json` project file.
+    *   **Export PNG**: Capture high-resolution screenshots of your map art.
+*   **Search**: Integrated OpenStreetMap Nominatim search to quickly jump to any location.
+*   **Undo/Redo**: Full history support for all drawing actions.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Tech Stack
 
-## Expanding the ESLint configuration
+*   **Frontend**: React (TypeScript) via Vite
+*   **Map Engine**: Leaflet / React-Leaflet
+*   **Styling**: Tailwind CSS
+*   **Geometry**: Turf.js (for smoothing and buffering)
+*   **Icons**: Lucide React
+*   **Export**: html2canvas
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Getting Started
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+1.  **Install dependencies**:
+    ```bash
+    pnpm install
+    ```
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+2.  **Start the development server**:
+    ```bash
+    pnpm dev
+    ```
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+3.  **Build for production**:
+    ```bash
+    pnpm build
+    ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Docker
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+You can also run the application using Docker:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+1.  **Build and Run**:
+    ```bash
+    docker compose up -d --build
+    ```
+
+2.  **Access**:
+    Open [http://localhost:8080](http://localhost:8080) in your browser.
+
+
+## Usage Controls
+
+*   **Left Click**: Draw point / Select tool.
+*   **Drag**: Pan map (in Pan mode) or Draw freehand (in Draw mode).
+*   **Right Click**: Edit a finished shape.
+*   **Spacebar**: Hold to temporarily switch to Pan tool.

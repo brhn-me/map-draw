@@ -1,0 +1,7 @@
+services:
+  map-draw:
+    build: .
+    container_name: map-draw
+    ports:
+      - "8080:80"
+    restart: always
