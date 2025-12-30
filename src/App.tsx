@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { MapContainer, TileLayer, useMapEvents, GeoJSON, Polyline, useMap, ZoomControl } from 'react-leaflet';
-import { LatLng } from 'leaflet';
+import { MapContainer, TileLayer, useMapEvents, GeoJSON, Polyline, useMap, ZoomControl, Marker } from 'react-leaflet';
+import L, { LatLng } from 'leaflet';
 import * as turf from '@turf/turf';
 import {
   Pencil, Eraser, Undo2, Redo2, Trash2,
@@ -87,6 +87,37 @@ function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // --- Logic ---
+
+  // Inject dynamic cursor styles for maximum override power
+  useEffect(() => {
+    const styleId = 'dynamic-cursor-styles';
+    let styleTag = document.getElementById(styleId);
+    if (!styleTag) {
+      styleTag = document.createElement('style');
+      styleTag.id = styleId;
+      document.head.appendChild(styleTag);
+    }
+
+    if (mode === 'draw') {
+      styleTag.innerHTML = `
+        .leaflet-container, .leaflet-interactive, .leaflet-grab, .leaflet-marker-icon {
+          cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%23000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="filter: drop-shadow(1px 1px 0px white);"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>') 0 24, crosshair !important;
+        }
+      `;
+    } else if (mode === 'erase') {
+      styleTag.innerHTML = `
+        .leaflet-container, .leaflet-interactive, .leaflet-grab, .leaflet-marker-icon {
+          cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%23ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="filter: drop-shadow(1px 1px 0px white);"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>') 10 20, pointer !important;
+        }
+      `;
+    } else {
+      styleTag.innerHTML = ''; // Reset to default
+    }
+
+    return () => {
+      // Cleanup if needed, though we reuse the tag
+    };
+  }, [mode]);
 
   // Search Debounce
   useEffect(() => {
@@ -285,6 +316,54 @@ function App() {
     } catch (e) { return null; }
   }, [currentPoints, lineWidth, lineType, smoothness]);
 
+  // Point Drag Handler
+  const handlePointDrag = (index: number, latlng: LatLng) => {
+    const newPoints = [...currentPoints];
+    newPoints[index] = latlng;
+    setCurrentPoints(newPoints);
+  };
+
+  // Custom Icon for Draggable Points
+  const pointIcon = useMemo(() => L.divIcon({
+    className: 'bg-white border-2 border-blue-500 rounded-full w-3 h-3 shadow-sm hover:scale-125 transition-transform !w-3 !h-3 !ml-[-6px] !mt-[-6px]',
+    iconSize: [12, 12],
+    iconAnchor: [6, 6]
+  }), []);
+
+  const shapesRef = useRef(shapes);
+  useEffect(() => {
+    shapesRef.current = shapes;
+  }, [shapes]);
+
+  // Handle Right-click to Edit
+  const handleShapeContextMenu = (e: L.LeafletMouseEvent, shapeId: string) => {
+    L.DomEvent.preventDefault(e as any);
+    L.DomEvent.stopPropagation(e as any);
+
+    const shapeToEdit = shapesRef.current.find(s => s.id === shapeId);
+    if (!shapeToEdit) return;
+
+    if (confirm('Edit this shape?')) {
+      // Restore settings
+      setColor(shapeToEdit.color);
+      setLineWidth(shapeToEdit.width);
+      setLineType(shapeToEdit.lineType);
+      if (shapeToEdit.smoothness) setSmoothness(shapeToEdit.smoothness);
+
+      // Restore points
+      const restoredPoints = shapeToEdit.originalPoints.map(p => new LatLng(p[1], p[0]));
+      setCurrentPoints(restoredPoints);
+
+      // Remove from finished shapes (so it moves back to being "active")
+      const newShapes = shapesRef.current.filter(s => s.id !== shapeId);
+      pushToHistory(newShapes); // Save state before edit
+
+      // Enter draw mode
+      setIsDrawing(true);
+      setMode('draw');
+      setIsSettingsOpen(true);
+    }
+  };
 
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-gray-900 font-sans text-gray-100">
@@ -528,6 +607,7 @@ function App() {
             style={{ color: shape.color, weight: 1, fillColor: shape.color, fillOpacity: 0.5 }}
             onEachFeature={(feature, layer) => {
               layer.on('click', () => handleDeleteShape(shape.id));
+              layer.on('contextmenu', (e) => handleShapeContextMenu(e, shape.id)); // Right-click to edit
               layer.on('mouseover', () => {
                 if (mode === 'erase') {
                   // @ts-ignore
@@ -552,7 +632,23 @@ function App() {
         )}
 
         {currentPoints.length > 0 && isDrawing && (
-          <Polyline positions={currentPoints} color="black" dashArray="5, 10" weight={1} opacity={0.3} />
+          <>
+            {currentPoints.length > 1 && (
+              <Polyline positions={currentPoints} color="black" dashArray="5, 10" weight={1} opacity={0.3} />
+            )}
+            {currentPoints.map((pos, idx) => (
+              <Marker
+                key={`point-${idx}`}
+                position={pos}
+                icon={pointIcon}
+                draggable={mode === 'draw'}
+                eventHandlers={{
+                  drag: (e) => handlePointDrag(idx, e.target.getLatLng()),
+                  click: (e) => L.DomEvent.stopPropagation(e) // Prevent creating new point on click
+                }}
+              />
+            ))}
+          </>
         )}
       </MapContainer>
     </div>
